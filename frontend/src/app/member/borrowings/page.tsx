@@ -4,11 +4,12 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   ArrowLeftRight, Clock, Calendar, CheckCircle2, AlertTriangle, 
-  HelpCircle, BookOpen, AlertCircle, DollarSign
+  HelpCircle, BookOpen, AlertCircle, DollarSign, Printer
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/utils/api";
+import { printLoanReceipt } from "@/utils/exportUtils";
 
 interface Fine {
   id: number;
@@ -188,8 +189,8 @@ export default function MemberBorrowings() {
                           </div>
                         </div>
 
-                        {/* Status Message */}
-                        <div className="flex flex-col items-start md:items-end justify-center gap-1.5">
+                        {/* Status Message & Print */}
+                        <div className="flex flex-col items-start md:items-end justify-center gap-2">
                           {loan.status === "pending" && (
                             <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
                               Show your member card to staff to approve.
@@ -201,6 +202,23 @@ export default function MemberBorrowings() {
                               Fines accruing at Rp 1.000/day
                             </div>
                           )}
+                          <button
+                            onClick={() => printLoanReceipt({
+                              id: loan.id,
+                              memberName: user.name,
+                              memberCode: user.member_code,
+                              bookTitle: loan.book.title,
+                              bookAuthor: loan.book.author,
+                              borrowDate: loan.borrow_date ? new Date(loan.borrow_date).toLocaleDateString("id-ID") : "-",
+                              dueDate: loan.due_date ? new Date(loan.due_date).toLocaleDateString("id-ID") : "-",
+                              status: loan.status,
+                              fines: loan.fine?.amount
+                            })}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-semibold transition-all border border-indigo-200/50 dark:border-indigo-800/50 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            Cetak Bukti Pinjam
+                          </button>
                         </div>
                       </motion.div>
                     );
@@ -225,12 +243,13 @@ export default function MemberBorrowings() {
                         <th className="p-4">Return Date</th>
                         <th className="p-4">Fines</th>
                         <th className="p-4">Status</th>
+                        <th className="p-4 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {loanHistory.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="p-8 text-center text-slate-500">
+                          <td colSpan={6} className="p-8 text-center text-slate-500">
                             No borrowing logs found.
                           </td>
                         </tr>
@@ -267,6 +286,26 @@ export default function MemberBorrowings() {
                               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold text-emerald-700 bg-emerald-100 dark:text-emerald-400 dark:bg-emerald-900/30 capitalize">
                                 Returned
                               </span>
+                            </td>
+                            <td className="p-4 text-right">
+                              <button
+                                onClick={() => printLoanReceipt({
+                                  id: history.id,
+                                  memberName: user.name,
+                                  memberCode: user.member_code,
+                                  bookTitle: history.book.title,
+                                  bookAuthor: history.book.author,
+                                  borrowDate: history.borrow_date ? new Date(history.borrow_date).toLocaleDateString("id-ID") : "-",
+                                  dueDate: history.due_date ? new Date(history.due_date).toLocaleDateString("id-ID") : "-",
+                                  status: "returned",
+                                  fines: history.fine?.amount
+                                })}
+                                title="Print Slip"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                Slip
+                              </button>
                             </td>
                           </tr>
                         ))
