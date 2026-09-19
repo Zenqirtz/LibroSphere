@@ -4,11 +4,13 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   ArrowLeftRight, Clock, Calendar, Check, X, ShieldAlert,
-  Search, CheckCircle2, User, BookOpen, AlertTriangle, AlertCircle, DollarSign
+  Search, CheckCircle2, User, BookOpen, AlertTriangle, AlertCircle, DollarSign,
+  Printer, Download
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/utils/api";
+import { exportToCSV, printLoanReceipt } from "@/utils/exportUtils";
 
 interface UserRecord {
   name: string;
@@ -160,18 +162,48 @@ export default function AdminCirculation() {
   const activeCheckouts = activeLoans.filter(loan => loan.status === "borrowed" || loan.status === "overdue").filter(searchFilter);
   const historicalReturns = loanHistory.filter(searchFilter);
 
+  const handleExportCirculation = () => {
+    const list = activeTab === "history" ? historicalReturns : (activeTab === "pending" ? pendingReservations : activeCheckouts);
+    const headers = ["ID", "Member Code", "Member Name", "Book Title", "Author", "Status", "Borrow Date", "Due Date", "Return Date"];
+    const rows = list.map(item => [
+      item.id,
+      item.user?.member_code || "",
+      item.user?.name || "",
+      item.book?.title || "",
+      item.book?.author || "",
+      item.status,
+      item.borrow_date ? new Date(item.borrow_date).toLocaleDateString("id-ID") : "-",
+      item.due_date ? new Date(item.due_date).toLocaleDateString("id-ID") : "-",
+      item.return_date ? new Date(item.return_date).toLocaleDateString("id-ID") : "-"
+    ]);
+
+    exportToCSV(`circulation_${activeTab}_records`, headers, rows);
+  };
+
   return (
     <DashboardLayout role={currentUser.role} userName={currentUser.name}>
       <div className="space-y-6">
-        {/* Title */}
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <ArrowLeftRight className="w-8 h-8 text-indigo-500" />
-            Circulation Desk
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Process checkout approvals, register book returns, and log fine balances.
-          </p>
+        {/* Title & Action Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <ArrowLeftRight className="w-8 h-8 text-indigo-500" />
+              Circulation Desk
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-1">
+              Process checkout approvals, register book returns, print slips, and audit records.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={handleExportCirculation}
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold transition-all shadow-sm cursor-pointer active:scale-95"
+            >
+              <Download className="w-4 h-4 text-indigo-500" />
+              Export Table CSV
+            </button>
+          </div>
         </div>
 
         {/* Action feedback */}
@@ -399,14 +431,33 @@ export default function AdminCirculation() {
                                 )}
                               </td>
                               <td className="p-4 text-right">
-                                <button
-                                  onClick={() => handleReturn(loan.id)}
-                                  disabled={actionId === loan.id}
-                                  className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/10 transition-all flex items-center gap-1 ml-auto active:scale-95 disabled:opacity-50 cursor-pointer"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  Return Book
-                                </button>
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={() => printLoanReceipt({
+                                      id: loan.id,
+                                      memberName: loan.user.name,
+                                      memberCode: loan.user.member_code,
+                                      bookTitle: loan.book.title,
+                                      bookAuthor: loan.book.author,
+                                      borrowDate: loan.borrow_date ? new Date(loan.borrow_date).toLocaleDateString("id-ID") : "-",
+                                      dueDate: loan.due_date ? new Date(loan.due_date).toLocaleDateString("id-ID") : "-",
+                                      status: loan.status,
+                                      fines: loan.fine?.amount
+                                    })}
+                                    title="Print Borrowing Slip"
+                                    className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleReturn(loan.id)}
+                                    disabled={actionId === loan.id}
+                                    className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-500/10 transition-all flex items-center gap-1 active:scale-95 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Return Book
+                                  </button>
+                                </div>
                               </td>
                             </motion.tr>
                           );
@@ -436,12 +487,13 @@ export default function AdminCirculation() {
                         <th className="p-4">Checkout Period</th>
                         <th className="p-4">Returned Date</th>
                         <th className="p-4">Overdue Fine Status</th>
+                        <th className="p-4 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {historicalReturns.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="p-8 text-center text-slate-500">
+                          <td colSpan={6} className="p-8 text-center text-slate-500">
                             No logs found in circulation desk history.
                           </td>
                         </tr>
@@ -489,6 +541,26 @@ export default function AdminCirculation() {
                               ) : (
                                 <span className="text-slate-400 text-xs">None</span>
                               )}
+                            </td>
+                            <td className="p-4 text-right">
+                              <button
+                                onClick={() => printLoanReceipt({
+                                  id: loan.id,
+                                  memberName: loan.user.name,
+                                  memberCode: loan.user.member_code,
+                                  bookTitle: loan.book.title,
+                                  bookAuthor: loan.book.author,
+                                  borrowDate: loan.borrow_date ? new Date(loan.borrow_date).toLocaleDateString("id-ID") : "-",
+                                  dueDate: loan.due_date ? new Date(loan.due_date).toLocaleDateString("id-ID") : "-",
+                                  status: "returned",
+                                  fines: loan.fine?.amount
+                                })}
+                                title="Print Receipt"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                Slip
+                              </button>
                             </td>
                           </motion.tr>
                         ))
