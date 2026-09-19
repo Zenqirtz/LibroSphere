@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/utils/api";
+import { exportToCSV } from "@/utils/exportUtils";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -89,10 +90,31 @@ export default function AdminReports() {
 
   const handleExport = () => {
     setExporting(true);
-    setTimeout(() => {
+    try {
+      const headers = ["Metric / Indicator", "Current Value", "Unit / Notes"];
+      const rows = [
+        ["Total Book Stocks", statsData.total_books, "Items"],
+        ["Registered Members", statsData.total_members, "Members"],
+        ["Loans Today", statsData.borrowings_today, "Transactions"],
+        ["Unpaid Penalties", `Rp ${statsData.unpaid_fines.toLocaleString("id-ID")}`, "IDR"],
+        ["", "", ""],
+        ["--- Monthly Trends ---", "", ""],
+        ...chartData.map(d => [d.month, d.borrows, "Borrows"]),
+        ["", "", ""],
+        ["--- Category Distribution ---", "", ""],
+        ...categoryDistribution.map(c => [c.name, c.count, c.percentage]),
+        ["", "", ""],
+        ["--- Top Borrowed Catalogues ---", "", ""],
+        ...topBooks.map((b, idx) => [`#${idx + 1} ${b.title}`, `${b.borrowings_count} borrows`, `Author: ${b.author}`])
+      ];
+
+      exportToCSV("librosphere_reports_audit", headers, rows);
+    } catch (err) {
+      console.error("Export error", err);
+      alert("Failed to export report.");
+    } finally {
       setExporting(false);
-      alert("Report successfully exported as CSV! Check your downloads.");
-    }, 1500);
+    }
   };
 
   if (!currentUser) return null;
